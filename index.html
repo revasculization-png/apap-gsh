@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-Hant"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>肝臟 GSH 動力學模擬器 · APAP / NAC</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header><div class="brand"><svg viewBox="0 0 48 48" width="48" aria-hidden="true"><path d="M8 12C24 12 17 36 39 36M8 36C17 20 30 9 39 14" stroke="white" stroke-width="2.6" fill="none"/><circle cx="20" cy="22" r="4" fill="#71ead9"/></svg><div><small>APAP / NAC　·　TOXICOKINETICS</small><h1>肝臟 GSH 動力學模擬器</h1></div></div>
+<div class="flex"><button id="pin">保留曲線比較</button><button id="csv">匯出 CSV</button><button id="reset">重設</button></div></header>
+<div class="bar"><strong>載入情境</strong><button data-case="base">自訂基準</button><button data-case="rum">Rumack · 4%</button><button data-case="hend">Hendrickson · 25%</button><button data-case="max">Hendrickson · 50%</button><small>文獻假設延伸，僅供研究</small></div>
+<p id="message"></p>
+<div class="mobile"><a href="#inputs">APAP 參數</a><a href="#nac">NAC 輸注</a><a href="#results">查看曲線</a></div>
+<div class="layout">
+<aside id="inputs">
+<section><h2>起始條件</h2><div class="tabs"><button id="fromD">0 h · 攝入劑量</button><button id="fromC">4 h · 血中濃度</button></div>
+<div id="pk"></div>
+<label id="absLabel">吸收方式<select id="abs"><option>口服一級吸收</option><option>瞬間完全吸收</option></select></label>
+<div id="ka"></div><p class="note" id="pkNote"></p>
+<hr><h2>GSH 存量與恢復</h2><div id="pool"></div><p class="note" id="poolNote"></p>
+</section>
+<section id="nac"><div class="flex"><h2>NAC 靜脈輸注</h2><small>1× = 6.25 mg/kg/hr</small></div>
+<label>輸注方案<select id="protocol"><option value="off">無 NAC</option><option value="single">單段定速</option><option value="1">三段 · 標準 1×</option><option value="2">三段 · 末段 2×</option><option value="3">三段 · 末段 3×</option><option value="4">三段 · 末段 4×</option><option value="custom">自訂三段</option></select></label>
+<div id="schedule"><div id="nacTime"></div>
+<div class="ph"><small>階段</small><small>倍率</small><small>mg/kg/hr</small><small>時長 h</small></div><div id="phaseRows"></div><p id="plan" class="note"></p><div id="yieldBox"></div>
+<p class="note">有效比例是額外 GSH 供應量與 NAC 輸入量的莫耳比。5% 僅為示例，100% 表示理論 1:1 換算，均非已驗證的人體效率。</p></div></section>
+<a class="mobile" href="#results">回到模擬結果 ↑</a>
+</aside>
+<article id="results">
+<section>
+<div class="flex"><h2>GSH 剩餘量</h2><nav id="period"><button>12 h</button><button>24 h</button><button>48 h</button></nav></div>
+<div id="metrics"></div><p id="saved" hidden></p>
+<div class="flex"><label><input type="checkbox" id="baseline" checked> 疊加無 NAC 曲線</label><select id="units" aria-label="GSH 顯示單位"><option>剩餘百分比</option><option>剩餘 mmol</option></select></div>
+<div class="plot" id="gplot"></div><div id="gkey" class="key"></div>
+<div id="live"></div><div class="line"><button id="play">▶ 播放</button><input id="time" aria-label="攝入後時間" type="range" min="0" max="24" step=".01" value="4"><button id="four">4 h</button><button id="eight">8 h</button></div>
+<p id="note" class="note"></p>
+</section>
+<section><div class="flex"><h2>NAPQI 生成與 GSH 供應</h2><small>mmol/hr</small></div><div id="rplot" class="plot"></div><div id="rkey" class="key"></div><div class="read" id="rlive"></div>
+<p id="mean" class="note"></p><p class="note">供應量為模型可提供的速率。GSH 存量達上限後不儲存多餘供應。跨過假設門檻後，剩餘 GSH 仍可中和 NAPQI。</p></section>
+<section><div class="flex"><h2>血中 APAP 濃度</h2><small>µg/mL · 對數軸</small></div>
+<div id="cplot" class="plot"></div><div id="ckey" class="key"></div><div class="read" id="clive"></div>
+<p class="note">參考線從 4 h 延伸至 24 h，斜率固定為半衰期 4 h。150、200、300、450、600 是各線第 4 小時的濃度，並非五種治療指示。圖中省略低於 1 µg/mL 的濃度。</p></section>
+<section><h2>分段質量平衡</h2><div class="scroll"><table><thead><tr><th>攝入後</th><th>APAP 消除<br>g</th><th>NAPQI 生成<br>mmol</th><th>GSH 淨消耗<br>mmol</th><th>期末 GSH<br>mmol</th><th>未中和量<br>mmol</th></tr></thead><tbody id="balance"></tbody></table></div><p class="note">淨消耗為期初減去期末，負值表示回升。未中和量只計算超過可用 GSH 的 NAPQI，不能等同肝損傷或蛋白加合物量。</p></section>
+<details><summary>模型、假設與參考文獻</summary>
+<p>0 h 模式假設單次攝入、完全吸收、一腔室。胃腸道剩餘量為 D exp(−at)，體內量為 Da [exp(−kt) − exp(−at)] / (a − k)。a、k 分別為吸收和消除速率常數，均以 ln(2) 除以半衰期。若 a = k，體內量為 Dkt exp(−kt)。瞬間吸收時為 D exp(−kt)。</p>
+<p>4 h 模式以 C₄ × Vd × 體重估計體內 APAP 質量（mg），假設吸收已完成。先前的淨消耗反映在 GSH 起始比例，不回推先前的 NAPQI。所有時刻均從攝入算起。</p>
+<p>GSH 起始量 = 最大存量 × 起始比例。門檻 = 最大存量 ×（1 − 消耗比例）。改變體重不會自動更改最大存量。70% 源於動物研究，並非人體固定的毒性界線。</p>
+<p>時間步長 0.005 h。每步 NAPQI 生成量 = APAP 消除量 × f ÷ 151.16。可用 GSH = 前一步存量 + [恢復常數 × 存量缺口 + NAC 速率 × 體重 ÷ 163.2 × 假設有效比例] × 步長。按 1:1 莫耳比中和後，GSH 限制在零與最大存量間，額外未中和的 NAPQI 累計為探索性指標。圖表顯示切換輸注後的當下速率。</p>
+<p>Rumack 情境取 6 mmol、70%、4% 和約 15.9 g 的歷史假設，另假設瞬間吸收與 4 h 半衰期。Hendrickson 情境假設不計原有 GSH，展示等莫耳需求，並未證明攝入後 4 h 肝臟 GSH 歸零。其算式估計未來 4 h 平均需求，圖中則顯示瞬時速率。兩種情境皆為延伸模擬。</p>
+<p>不包含 NAC 的分布、合成延遲、酵素飽和或其他解毒機制。三段預設僅改變最末段倍率，未自動依濃度選擇處方。不得依本工具決定給藥或停藥。</p>
+<a href="https://www.mdpi.com/2673-4389/5/2/20" target="_blank" rel="noopener">Rumack 2025</a> · <a href="https://doi.org/10.1080/15563650.2019.1579914" target="_blank" rel="noopener">Hendrickson 2019</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/36106921/" target="_blank" rel="noopener">Spyker 2022</a></details>
+</article></div><footer>僅供教學與研究，未經臨床驗證。不可用於判斷個人肝毒性、NAC 劑量或介入時間。</footer></main>
+<script src="model.js"></script><script src="app.js"></script></html>
